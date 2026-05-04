@@ -4,3 +4,893 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SATURNO — Cosmos Interactive</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@300;400;600;700;900&family=Rajdhani:wght@300;400;500&display=swap');
+
+:root {
+  --gold: #f0c040;
+  --gold-dim: rgba(240,192,64,0.15);
+  --accent: #a78bfa;
+  --text: rgba(230,215,190,0.85);
+  --text-dim: rgba(200,185,160,0.45);
+  --panel-bg: rgba(5,4,18,0.88);
+  --panel-border: rgba(240,192,64,0.18);
+  --btn-bg: rgba(20,16,50,0.9);
+  --red: #f87171;
+  --green: #4ade80;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; background:#000008; overflow:hidden; user-select:none; }
+body { font-family:'Rajdhani',sans-serif; color:var(--text); cursor:grab; }
+body:active { cursor:grabbing; }
+canvas { display:block; position:fixed; inset:0; z-index:0; }
+
+body::after {
+  content:''; position:fixed; inset:0; z-index:1; pointer-events:none;
+  background:repeating-linear-gradient(to bottom,transparent 0px,transparent 3px,rgba(0,0,0,0.03) 3px,rgba(0,0,0,0.03) 4px);
+}
+
+/* ── HEADER ── */
+#header {
+  position:fixed; top:0; left:0; right:0; z-index:10;
+  padding:clamp(12px,3vw,22px) clamp(14px,4vw,32px) 16px;
+  background:linear-gradient(to bottom,rgba(0,0,10,0.92) 0%,transparent 100%);
+  display:flex; align-items:flex-end; justify-content:space-between;
+  pointer-events:none;
+}
+#title-block h1 {
+  font-family:'Orbitron',monospace;
+  font-size:clamp(14px,5vw,28px);
+  font-weight:900; letter-spacing:clamp(4px,2vw,10px);
+  color:var(--gold);
+  text-shadow:0 0 40px rgba(240,192,64,0.5),0 0 80px rgba(240,192,64,0.2);
+  line-height:1;
+}
+#title-block p { font-size:clamp(7px,1.8vw,10px); letter-spacing:clamp(2px,1vw,5px); color:var(--text-dim); margin-top:4px; font-family:'Orbitron',monospace; font-weight:300; }
+#coords { font-family:'Orbitron',monospace; font-size:clamp(7px,1.5vw,9px); letter-spacing:2px; color:var(--text-dim); text-align:right; line-height:1.8; }
+#coords span { color:var(--gold); }
+
+/* ── SIDEBAR (solo desktop) ── */
+#sidebar {
+  position:fixed; right:clamp(12px,2vw,24px); top:50%; transform:translateY(-50%);
+  z-index:10; width:clamp(170px,22vw,220px);
+  display:flex; flex-direction:column; gap:10px;
+}
+@media(max-width:600px){ #sidebar { display:none; } }
+
+.panel {
+  background:var(--panel-bg); border:1px solid var(--panel-border);
+  border-radius:2px; padding:clamp(10px,2vw,14px) clamp(12px,2vw,16px);
+  backdrop-filter:blur(12px); position:relative; overflow:hidden;
+}
+.panel::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent); opacity:0.5;
+}
+.panel-title { font-family:'Orbitron',monospace; font-size:8px; letter-spacing:3px; color:var(--text-dim); margin-bottom:12px; }
+
+.ctrl-row { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.ctrl-label { font-size:11px; color:var(--text-dim); letter-spacing:1px; }
+.ctrl-value { font-family:'Orbitron',monospace; font-size:9px; color:var(--gold); }
+
+input[type=range] {
+  width:100%; height:2px; -webkit-appearance:none;
+  background:rgba(240,192,64,0.15); border-radius:1px; outline:none; margin-bottom:10px; cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:12px; height:12px; border-radius:50%;
+  background:var(--gold); box-shadow:0 0 8px rgba(240,192,64,0.7); cursor:pointer;
+}
+
+.btn {
+  background:var(--btn-bg); border:1px solid var(--panel-border); color:var(--text);
+  font-family:'Orbitron',monospace; font-size:8px; letter-spacing:2px;
+  padding:8px 12px; cursor:pointer; border-radius:1px; transition:all 0.2s;
+  width:100%; text-align:center; margin-bottom:6px;
+}
+.btn:hover { background:rgba(240,192,64,0.1); border-color:rgba(240,192,64,0.4); color:var(--gold); }
+.btn.active { border-color:var(--gold); color:var(--gold); box-shadow:0 0 15px rgba(240,192,64,0.18); }
+.btn-row { display:flex; gap:6px; }
+.btn-row .btn { margin-bottom:0; }
+
+/* ── MOBILE CONTROLS BAR ── */
+#mobile-bar {
+  display:none;
+  position:fixed; bottom:0; left:0; right:0; z-index:15;
+  background:rgba(4,3,16,0.95); border-top:1px solid var(--panel-border);
+  padding:10px 16px 10px;
+  backdrop-filter:blur(16px);
+}
+@media(max-width:600px){ #mobile-bar { display:flex; flex-direction:column; gap:8px; } }
+
+.mob-row { display:flex; gap:8px; align-items:center; }
+.mob-btn {
+  flex:1; background:rgba(20,16,50,0.9); border:1px solid rgba(240,192,64,0.18);
+  color:var(--text-dim); font-family:'Orbitron',monospace; font-size:8px; letter-spacing:1px;
+  padding:9px 6px; cursor:pointer; border-radius:2px; transition:all 0.2s; text-align:center;
+}
+.mob-btn.active { border-color:var(--gold); color:var(--gold); background:rgba(240,192,64,0.07); }
+.mob-btn:hover { color:var(--gold); }
+
+/* ── MUSIC PANEL ── */
+#music-panel {
+  position:fixed; z-index:10; backdrop-filter:blur(14px);
+  background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:2px;
+  /* Desktop */
+  left:clamp(12px,2vw,24px); bottom:clamp(16px,3vw,28px);
+  width:clamp(200px,28vw,260px); padding:clamp(12px,2vw,16px);
+}
+@media(max-width:600px){
+  #music-panel {
+    left:0; right:0; bottom:108px; border-radius:0;
+    border-left:none; border-right:none; border-bottom:none;
+    width:100%; padding:12px 16px 10px;
+  }
+}
+#music-panel::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:0.6;
+}
+.music-title { font-family:'Orbitron',monospace; font-size:8px; letter-spacing:3px; color:var(--text-dim); margin-bottom:10px; }
+#track-name { font-size:clamp(11px,3vw,13px); font-weight:500; color:var(--text); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#track-sub { font-size:10px; color:var(--text-dim); margin-bottom:10px; }
+
+#progress-wrap { width:100%; height:3px; background:rgba(167,139,250,0.15); border-radius:2px; margin-bottom:8px; cursor:pointer; position:relative; }
+#progress-bar { height:3px; width:0%; background:linear-gradient(90deg,var(--accent),var(--gold)); border-radius:2px; position:relative; transition:width 0.4s linear; }
+#progress-bar::after { content:''; position:absolute; right:-4px; top:-3px; width:9px; height:9px; border-radius:50%; background:var(--gold); box-shadow:0 0 8px rgba(240,192,64,0.8); }
+#time-row { display:flex; justify-content:space-between; font-family:'Orbitron',monospace; font-size:8px; color:var(--text-dim); margin-bottom:10px; }
+
+#viz { display:flex; align-items:flex-end; gap:2px; height:24px; margin-bottom:10px; }
+.viz-bar { flex:1; background:var(--accent); border-radius:1px 1px 0 0; min-height:2px; opacity:0.6; transition:height 0.08s ease; }
+
+.music-btns { display:flex; gap:6px; margin-bottom:10px; }
+.mbn {
+  flex:1; background:rgba(20,16,50,0.9); border:1px solid rgba(167,139,250,0.2);
+  color:rgba(200,185,230,0.7); font-family:'Orbitron',monospace;
+  font-size:clamp(10px,3vw,13px); padding:clamp(7px,2vw,9px) 4px;
+  cursor:pointer; border-radius:1px; transition:all 0.2s; text-align:center;
+}
+.mbn:hover { border-color:var(--accent); color:var(--accent); background:rgba(167,139,250,0.08); }
+.mbn.play-btn { background:rgba(167,139,250,0.12); border-color:var(--accent); color:var(--accent); box-shadow:0 0 12px rgba(167,139,250,0.2); }
+.mbn.active { border-color:var(--accent); color:var(--accent); }
+
+#vol-row { display:flex; align-items:center; gap:8px; }
+#vol-row span { font-size:12px; color:var(--text-dim); }
+#vol-slider { flex:1; margin:0; }
+#vol-num { font-family:'Orbitron',monospace; font-size:8px; color:var(--text-dim); min-width:28px; text-align:right; }
+
+#upload-area {
+  border:1px dashed rgba(167,139,250,0.25); border-radius:2px;
+  padding:9px; text-align:center; cursor:pointer; transition:all 0.2s; margin-top:10px;
+}
+#upload-area:hover { border-color:var(--accent); background:rgba(167,139,250,0.06); }
+#upload-area p { font-size:10px; color:var(--text-dim); letter-spacing:1px; }
+#upload-area span { font-family:'Orbitron',monospace; font-size:8px; color:var(--accent); display:block; margin-top:2px; }
+#file-input { display:none; }
+
+#playlist { margin-top:8px; max-height:80px; overflow-y:auto; border-top:1px solid rgba(167,139,250,0.1); padding-top:6px; }
+#playlist::-webkit-scrollbar { width:3px; }
+#playlist::-webkit-scrollbar-thumb { background:rgba(167,139,250,0.3); border-radius:2px; }
+.pl-item { display:flex; align-items:center; gap:6px; padding:4px 6px; border-radius:1px; cursor:pointer; font-size:11px; color:var(--text-dim); transition:all 0.15s; }
+.pl-item:hover { background:rgba(167,139,250,0.08); color:var(--text); }
+.pl-item.active { color:var(--accent); background:rgba(167,139,250,0.1); }
+.pl-idx { font-family:'Orbitron',monospace; font-size:8px; width:14px; }
+.pl-del { margin-left:auto; opacity:0; font-size:10px; color:var(--red); background:none; border:none; cursor:pointer; padding:2px 4px; }
+.pl-item:hover .pl-del { opacity:1; }
+
+/* ── BOTTOM HUD (desktop) ── */
+#bottom-hud {
+  position:fixed; bottom:clamp(16px,3vw,28px); left:50%; transform:translateX(-50%);
+  z-index:10; display:flex; gap:8px; align-items:center; pointer-events:none;
+}
+@media(max-width:600px){ #bottom-hud { display:none; } }
+.hud-pill { background:rgba(5,4,18,0.75); border:1px solid rgba(240,192,64,0.12); border-radius:20px; padding:5px 14px; font-family:'Orbitron',monospace; font-size:8px; letter-spacing:2px; color:var(--text-dim); }
+.hud-sep { width:1px; height:16px; background:rgba(240,192,64,0.15); }
+#status-dot { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); display:inline-block; margin-right:5px; animation:pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<!-- HEADER -->
+<div id="header">
+  <div id="title-block">
+    <h1>SATURNO</h1>
+    <p>CON MUCHO CARIÑO PARA TI</p>
+  </div>
+  <div id="coords">
+    ROT <span id="hud-ry">0.0</span>°&nbsp;
+    ZOOM <span id="hud-z">1.00</span>×
+  </div>
+</div>
+
+<!-- SIDEBAR desktop -->
+<div id="sidebar">
+  <div class="panel">
+    <div class="panel-title">◈ Controles</div>
+    <div class="ctrl-row"><span class="ctrl-label">Velocidad</span><span class="ctrl-value" id="spd-val">1.0×</span></div>
+    <input type="range" id="speed-slider" min="0" max="30" value="10" step="1">
+    <div class="ctrl-row"><span class="ctrl-label">Partículas</span><span class="ctrl-value" id="ptc-val">100%</span></div>
+    <input type="range" id="ptc-slider" min="10" max="100" value="100" step="5">
+    <div class="btn-row" style="margin-top:4px">
+      <button class="btn active" id="btn-rings" onclick="toggleRings()">ANILLOS</button>
+      <button class="btn active" id="btn-moons" onclick="toggleMoons()">LUNAS</button>
+    </div>
+    <button class="btn active" id="btn-auto" onclick="toggleAuto()" style="margin-top:6px">⟳ AUTO ROTAR</button>
+  </div>
+  <div class="panel">
+    <div class="panel-title">◈ Modo Visual</div>
+    <div class="btn-row">
+      <button class="btn active" onclick="setMode('normal')" id="mode-normal">NORMAL</button>
+      <button class="btn" onclick="setMode('wire')" id="mode-wire">WIRE</button>
+      <button class="btn" onclick="setMode('glow')" id="mode-glow">GLOW</button>
+    </div>
+  </div>
+</div>
+
+<!-- MUSIC PANEL -->
+<div id="music-panel">
+  <div class="music-title">◈ Reproductor Cósmico</div>
+  <div id="track-name">Sin pista seleccionada</div>
+  <div id="track-sub">Carga tu música para comenzar</div>
+  <div id="progress-wrap" onclick="seekAudio(event)"><div id="progress-bar"></div></div>
+  <div id="time-row"><span id="time-cur">0:00</span><span id="time-tot">0:00</span></div>
+  <div id="viz"></div>
+  <div class="music-btns">
+    <button class="mbn" onclick="prevTrack()">⏮</button>
+    <button class="mbn play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+    <button class="mbn" onclick="nextTrack()">⏭</button>
+    <button class="mbn" id="loop-btn" onclick="toggleLoop()">↺</button>
+    <button class="mbn" id="shuf-btn" onclick="toggleShuffle()">⇄</button>
+  </div>
+  <div id="vol-row">
+    <span>🔊</span>
+    <input type="range" id="vol-slider" min="0" max="100" value="70" oninput="setVolume(this.value)">
+    <span id="vol-num">70%</span>
+  </div>
+  <div id="upload-area" onclick="document.getElementById('file-input').click()">
+    <input type="file" id="file-input" accept="audio/*" multiple onchange="loadFiles(event)">
+    <p>Arrastra música aquí</p>
+    <span>+ AGREGAR PISTAS</span>
+  </div>
+  <div id="playlist"></div>
+</div>
+
+<!-- MOBILE BOTTOM BAR -->
+<div id="mobile-bar">
+  <div class="mob-row">
+    <button class="mob-btn active" id="mb-rings" onclick="toggleRings()">ANILLOS</button>
+    <button class="mob-btn active" id="mb-moons" onclick="toggleMoons()">LUNAS</button>
+    <button class="mob-btn active" id="mb-auto" onclick="toggleAuto()">⟳ AUTO</button>
+    <button class="mob-btn active" id="mb-mode" onclick="cycleMode()">NORMAL</button>
+  </div>
+  <div class="mob-row">
+    <input type="range" id="speed-mob" min="0" max="30" value="10" step="1" style="flex:1;margin:0;">
+    <span style="font-family:Orbitron,monospace;font-size:8px;color:var(--gold);min-width:32px;text-align:right" id="spd-mob">1.0×</span>
+  </div>
+</div>
+
+<!-- BOTTOM HUD desktop -->
+<div id="bottom-hud">
+  <div class="hud-pill"><span id="status-dot"></span>SISTEMA ACTIVO</div>
+  <div class="hud-sep"></div>
+  <div class="hud-pill">ARRASTRA · SCROLL</div>
+  <div class="hud-sep"></div>
+  <div class="hud-pill" id="ptc-count">~16K PARTÍCULAS</div>
+</div>
+
+<script>
+// Drag & drop música en toda la pantalla
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{
+  e.preventDefault();
+  const files=[...e.dataTransfer.files].filter(f=>f.type.startsWith('audio'));
+  if(files.length) addTracks(files);
+});
+</script>
+
+<script>
+// ═══════════════════════════════════════════════
+//  CANVAS ENGINE
+// ═══════════════════════════════════════════════
+const canvas=document.getElementById('c');
+const ctx=canvas.getContext('2d');
+let W,H,cx,cy;
+
+function resize(){
+  W=canvas.width=window.innerWidth;
+  H=canvas.height=window.innerHeight;
+  cx=W/2; cy=W<600?H*0.37:H/2;
+}
+resize();
+window.addEventListener('resize',()=>{ resize(); init(); });
+
+// ── State ──
+let rotX=0.38, rotY=0, autoRotY=0;
+let autoRotate=true, dragStart=null, touch0=null, pinch0=null;
+let zoom=1.0, speedMult=1.0;
+let showRings=true, showMoons=true;
+let ptcFraction=1.0;
+let viewMode='normal';
+let t=0;
+const modeList=['normal','wire','glow'];
+let modeIdx=0;
+
+// ── Input mouse ──
+canvas.addEventListener('mousedown',e=>{ dragStart={x:e.clientX,y:e.clientY,rx:rotX,ry:rotY}; });
+window.addEventListener('mousemove',e=>{
+  if(!dragStart) return;
+  rotY=dragStart.ry+(e.clientX-dragStart.x)*0.008;
+  rotX=Math.max(-1.1,Math.min(1.1,dragStart.rx+(e.clientY-dragStart.y)*0.006));
+});
+window.addEventListener('mouseup',()=>{ dragStart=null; });
+canvas.addEventListener('wheel',e=>{
+  zoom*=e.deltaY>0?0.93:1.07; zoom=Math.max(0.3,Math.min(3,zoom)); e.preventDefault();
+},{passive:false});
+
+// ── Input touch ──
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){
+    touch0={x:e.touches[0].clientX,y:e.touches[0].clientY,rx:rotX,ry:rotY};
+  } else if(e.touches.length===2){
+    const dx=e.touches[0].clientX-e.touches[1].clientX;
+    const dy=e.touches[0].clientY-e.touches[1].clientY;
+    pinch0={dist:Math.sqrt(dx*dx+dy*dy),zoom};
+  }
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&touch0){
+    rotY=touch0.ry+(e.touches[0].clientX-touch0.x)*0.012;
+    rotX=Math.max(-1.1,Math.min(1.1,touch0.rx+(e.touches[0].clientY-touch0.y)*0.009));
+  } else if(e.touches.length===2&&pinch0){
+    const dx=e.touches[0].clientX-e.touches[1].clientX;
+    const dy=e.touches[0].clientY-e.touches[1].clientY;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    zoom=Math.max(0.3,Math.min(3,pinch0.zoom*(dist/pinch0.dist)));
+  }
+  e.preventDefault();
+},{passive:false});
+canvas.addEventListener('touchend',()=>{ touch0=null; pinch0=null; },{passive:true});
+
+// ── Projection ──
+function project(x3,y3,z3){
+  const cy_=Math.cos(rotY+autoRotY),sy_=Math.sin(rotY+autoRotY);
+  const x1=x3*cy_-z3*sy_, z1=x3*sy_+z3*cy_;
+  const cx_=Math.cos(rotX),sx_=Math.sin(rotX);
+  const y2=y3*cx_-z1*sx_, z2=y3*sx_+z1*cx_, x2=x1;
+  const fov=900*zoom, zOff=600;
+  const sc=fov/(fov+z2+zOff);
+  return {sx:cx+x2*sc, sy:cy+y2*sc, scale:sc, z:z2};
+}
+
+// ── Particle ──
+class P3D {
+  constructor(x,y,z,opts={}){
+    this.x=x; this.y=y; this.z=z;
+    this.r=opts.r||1.2; this.alpha=opts.alpha||1; this.color=opts.color||'#fff';
+    this.phase=Math.random()*Math.PI*2; this.spd=0.01+Math.random()*0.02;
+  }
+  getZ(){
+    const sy_=Math.sin(rotY+autoRotY),cy_=Math.cos(rotY+autoRotY);
+    const z1=this.x*sy_+this.z*cy_;
+    return this.y*Math.sin(rotX)+z1*Math.cos(rotX);
+  }
+  draw(t){
+    const p=project(this.x,this.y,this.z);
+    let fl=viewMode==='wire'?0.3:0.65+0.35*Math.sin(t*this.spd+this.phase);
+    const a=this.alpha*fl; if(a<0.015) return;
+    ctx.globalAlpha=Math.min(1,a);
+    if(viewMode==='glow'){ctx.shadowColor=this.color; ctx.shadowBlur=7;}
+    ctx.fillStyle=this.color;
+    ctx.beginPath(); ctx.arc(p.sx,p.sy,Math.max(0.3,this.r*p.scale*2.4),0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0;
+  }
+}
+
+function tint(hex,b){
+  const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),bv=parseInt(hex.slice(5,7),16);
+  return `rgb(${Math.min(255,r*b|0)},${Math.min(255,g*b|0)},${Math.min(255,bv*b|0)})`;
+}
+function satColor(phi){
+  const lat=Math.abs(Math.sin(phi));
+  const bands=[[0,'#fce870'],[0.1,'#f0c848'],[0.2,'#e8b030'],[0.35,'#d09028'],[0.5,'#e0a838'],[0.65,'#c88028'],[0.8,'#d8a030'],[1,'#b87828']];
+  for(let i=0;i<bands.length-1;i++) if(lat>=bands[i][0]&&lat<bands[i+1][0]) return bands[i][1];
+  return '#b87828';
+}
+
+// ── Build Planet ──
+let bodyPts=[],ringPts=[],moonObjs=[],starPts=[],shooters=[];
+// Radio adaptado al tamaño de pantalla
+function getR(){ return Math.min(W,H)*0.18; }
+
+function buildPlanet(){
+  bodyPts=[];
+  const R=getR(), N=6500;
+  for(let i=0;i<N;i++){
+    const phi=Math.acos(1-2*(i+0.5)/N);
+    const theta=Math.PI*(1+Math.sqrt(5))*i;
+    const r=R+(Math.random()-0.5)*3;
+    const x=r*Math.sin(phi)*Math.cos(theta);
+    const y=r*Math.cos(phi);
+    const z=r*Math.sin(phi)*Math.sin(theta);
+    const lx=-0.55,ly=-0.45,lz=0.7;
+    const nx=x/r,ny=y/r,nz=z/r;
+    const diff=Math.max(0,nx*lx+ny*ly+nz*lz);
+    const bright=0.28+diff*0.72;
+    bodyPts.push(new P3D(x,y,z,{
+      r:0.75+Math.random()*1.0,
+      alpha:(0.3+bright*0.6)*(0.85+Math.random()*0.15),
+      color:tint(satColor(phi),bright)
+    }));
+  }
+}
+
+function buildRings(){
+  ringPts=[];
+  const R=getR();
+  const bands=[
+    {r0:R*1.18,r1:R*1.40,n:3200,a:0.78,cols:['#d4a840','#ecbe50','#c89030','#f0d060','#b88830']},
+    {r0:R*1.42,r1:R*1.68,n:2800,a:0.65,cols:['#c09038','#dca848','#a87828','#e8b850','#b89040']},
+    {r0:R*1.70,r1:R*1.98,n:2000,a:0.50,cols:['#a07028','#bc8838','#886018','#d09840','#987030']},
+    {r0:R*2.00,r1:R*2.20,n:800, a:0.32,cols:['#806020','#9a7830','#685010','#b08838','#785820']},
+  ];
+  bands.forEach(b=>{
+    for(let i=0;i<b.n;i++){
+      const a=Math.random()*Math.PI*2;
+      const r=b.r0+Math.random()*(b.r1-b.r0);
+      const x=Math.cos(a)*r, z=Math.sin(a)*r, y=(Math.random()-0.5)*2.5;
+      const col=b.cols[Math.floor(Math.random()*b.cols.length)];
+      const ld=0.35+0.65*Math.abs(Math.cos(a+0.8));
+      ringPts.push(new P3D(x,y,z,{r:0.45+Math.random()*1.05,alpha:b.a*(0.45+Math.random()*0.55)*ld,color:tint(col,0.55+ld*0.45)}));
+    }
+  });
+}
+
+class Moon3D {
+  constructor(o){ Object.assign(this,o); this.pts=[]; this._buildPts(); }
+  _buildPts(){
+    const N=Math.floor(this.radius*this.radius*9);
+    for(let i=0;i<N;i++){
+      const phi=Math.acos(1-2*(i+0.5)/N);
+      const theta=Math.PI*(1+Math.sqrt(5))*i;
+      const r=this.radius;
+      const x=r*Math.sin(phi)*Math.cos(theta);
+      const y2=r*Math.cos(phi);
+      const z=r*Math.sin(phi)*Math.sin(theta);
+      const b=0.3+Math.max(0,(-x*0.5-y2*0.4+z*0.3)/r+0.5)*0.7;
+      this.pts.push({lx:x,ly:y2,lz:z,r:0.7+Math.random()*0.6,alpha:(0.4+b*0.5)*(0.8+Math.random()*0.2),color:tint(this.color,b)});
+    }
+  }
+  update(t){ this.angle+=this.speed*speedMult; this.wx=Math.cos(this.angle)*this.orbitR; this.wy=Math.sin(this.angle)*Math.sin(this.tilt)*this.orbitR; this.wz=Math.sin(this.angle)*this.orbitR*Math.cos(this.tilt); }
+  getZ(){ const sy_=Math.sin(rotY+autoRotY),cy_=Math.cos(rotY+autoRotY); const z1=this.wx*sy_+this.wz*cy_; return this.wy*Math.sin(rotX)+z1*Math.cos(rotX); }
+  draw(t){
+    // ═══════════════════════════════════════════════════════════
+    //  ROSAS 3D COMPLETAS: tallo, hojas, espinas, pétalos, glow
+    //  Todo en coordenadas 3D reales, proyectado con perspectiva.
+    // ═══════════════════════════════════════════════════════════
+    const ROSE_N = 10;
+
+    // Helper: añade una partícula 3D a la lista
+    const addPt=(list,x,y,z,r,g,b,alpha,size)=>{
+      const p=project(x,y,z);
+      list.push({sx:p.sx,sy:p.sy,z:p.z,r,g,b,alpha,size});
+    };
+
+    // Helper: dibuja lista de partículas ordenadas por Z
+    const drawPts=(list)=>{
+      list.sort((a,b)=>a.z-b.z);
+      list.forEach(p=>{
+        if(p.alpha<0.012) return;
+        ctx.globalAlpha=Math.min(1,p.alpha);
+        const gr=ctx.createRadialGradient(p.sx,p.sy,0,p.sx,p.sy,p.size*1.7);
+        gr.addColorStop(0,`rgba(${Math.min(255,p.r+55)},${Math.min(255,p.g+40)},${Math.min(255,p.b+45)},1)`);
+        gr.addColorStop(0.55,`rgba(${p.r},${p.g},${p.b},0.8)`);
+        gr.addColorStop(1,`rgba(${p.r>>1},${p.g>>2},${p.b>>1},0)`);
+        ctx.fillStyle=gr;
+        ctx.beginPath(); ctx.arc(p.sx,p.sy,p.size*1.7,0,Math.PI*2); ctx.fill();
+      });
+      ctx.globalAlpha=1;
+    };
+
+    for(let fi=0;fi<ROSE_N;fi++){
+      const orbitAngle=(fi/ROSE_N)*Math.PI*2;
+
+      // ── Base ortonormal del plano orbital en este punto ──
+      // U = tangente, V = normal orbital (arriba), W = binormal (radial externo)
+      const Ux=-Math.sin(orbitAngle);
+      const Uy= Math.cos(orbitAngle)*Math.sin(this.tilt);
+      const Uz= Math.cos(orbitAngle)*Math.cos(this.tilt);
+      const Vx=0, Vy=Math.cos(this.tilt), Vz=-Math.sin(this.tilt);
+      const Wx=Uy*Vz-Uz*Vy, Wy=Uz*Vx-Ux*Vz, Wz=Ux*Vy-Uy*Vx;
+
+      // Raíz del tallo (base de la rosa) sobre la órbita
+      const rootX=Math.cos(orbitAngle)*this.orbitR;
+      const rootY=Math.sin(orbitAngle)*Math.sin(this.tilt)*this.orbitR;
+      const rootZ=Math.sin(orbitAngle)*this.orbitR*Math.cos(this.tilt);
+
+      const fp=project(rootX,rootY,rootZ);
+      const visScale=Math.min(1,fp.scale*3.0);
+      if(visScale<0.04) continue;
+
+      // Escala adaptada a pantalla (móvil más pequeño)
+      const isMobile=W<600;
+      const S=Math.max(isMobile?2:3, fp.scale*(isMobile?11:16));
+      const pulse=0.78+0.22*Math.sin(t*0.045+fi*0.85);
+      const bloomRot=t*0.007+fi*0.52;
+
+      // ── LONGITUD DEL TALLO ──
+      const STEM_LEN = S*2.4;   // tallo largo hacia "arriba" (W)
+      const STEM_STEPS = 10;
+
+      // El tallo crece en dirección W (binormal = "arriba" del plano orbital)
+      // con ligera curvatura en V (tangente) para dar elegancia
+      const allPts=[];
+
+      // ── 1. TALLO 3D ──
+      for(let si=0;si<STEM_STEPS;si++){
+        const u=si/(STEM_STEPS-1);
+        const bend=Math.sin(u*Math.PI*0.5)*S*0.4; // ligera curvatura
+        const thick=S*(0.07*(1-u*0.5)+0.02);       // más grueso abajo, fino arriba
+        const sx3=rootX+Wx*STEM_LEN*u + Ux*bend;
+        const sy3=rootY+Wy*STEM_LEN*u + Uy*bend;
+        const sz3=rootZ+Wz*STEM_LEN*u + Uz*bend;
+        // Puntos alrededor del tallo (cilindro)
+        for(let ci=0;ci<5;ci++){
+          const ca=(ci/5)*Math.PI*2;
+          const tdx=Math.cos(ca)*Ux+Math.sin(ca)*Vx;
+          const tdy=Math.cos(ca)*Uy+Math.sin(ca)*Vy;
+          const tdz=Math.cos(ca)*Uz+Math.sin(ca)*Vz;
+          const light=0.35+0.65*Math.max(0,Math.cos(ca+0.8));
+          const gr=Math.min(255,(80+light*100)|0);
+          addPt(allPts,
+            sx3+tdx*thick, sy3+tdy*thick, sz3+tdz*thick,
+            20,gr,15,
+            pulse*visScale*(0.65+0.25*u)*(0.7+light*0.3),
+            Math.max(0.4,thick*0.9));
+        }
+      }
+
+      // ── 2. ESPINAS 3D ──
+      const thorns=[{u:0.25,side:1},{u:0.45,side:-1},{u:0.65,side:1}];
+      thorns.forEach(th=>{
+        const u=th.u;
+        const bend=Math.sin(u*Math.PI*0.5)*S*0.4;
+        const bx=rootX+Wx*STEM_LEN*u+Ux*bend;
+        const by=rootY+Wy*STEM_LEN*u+Uy*bend;
+        const bz=rootZ+Wz*STEM_LEN*u+Uz*bend;
+        const tLen=S*0.35;
+        // Dirección: mezcla de U (lateral) y W (diagonal arriba)
+        const tdx=Ux*th.side*0.7+Wx*0.5;
+        const tdy=Uy*th.side*0.7+Wy*0.5;
+        const tdz=Uz*th.side*0.7+Wz*0.5;
+        for(let ti=0;ti<4;ti++){
+          const tu=(ti+1)/5;
+          addPt(allPts,bx+tdx*tLen*tu,by+tdy*tLen*tu,bz+tdz*tLen*tu,
+            18,120,12,pulse*visScale*0.75*(1-tu*0.5),Math.max(0.35,S*0.055*(1-tu*0.6)));
+        }
+      });
+
+      // ── 3. HOJAS 3D (2 hojas en la parte media del tallo) ──
+      const leafDefs=[{u:0.30,side:1,rot:0.3},{u:0.55,side:-1,rot:-0.2}];
+      leafDefs.forEach(ld=>{
+        const u=ld.u;
+        const bend=Math.sin(u*Math.PI*0.5)*S*0.4;
+        const lbx=rootX+Wx*STEM_LEN*u+Ux*bend;
+        const lby=rootY+Wy*STEM_LEN*u+Uy*bend;
+        const lbz=rootZ+Wz*STEM_LEN*u+Uz*bend;
+        const LLEN=S*1.1, LWID=S*0.42;
+        const LSTEPS=7;
+        // Dirección principal de la hoja
+        const la=ld.rot;
+        const ldx=(Math.cos(la)*Ux+Math.sin(la)*Vx)*ld.side;
+        const ldy=(Math.cos(la)*Uy+Math.sin(la)*Vy)*ld.side;
+        const ldz=(Math.cos(la)*Uz+Math.sin(la)*Vz)*ld.side;
+        // Perpendicular (ancho hoja) = mezcla W + U
+        const lpx=Wx*0.6+Ux*0.4*ld.side, lpy=Wy*0.6+Uy*0.4*ld.side, lpz=Wz*0.6+Uz*0.4*ld.side;
+        for(let ls=0;ls<LSTEPS;ls++){
+          const lu=(ls+1)/(LSTEPS+1);
+          const lw=Math.sin(lu*Math.PI)*(1-lu*0.3);
+          const dome=Math.sin(lu*Math.PI)*S*0.12;
+          const lx3=lbx+ldx*LLEN*lu+lpx*dome;
+          const ly3=lby+ldy*LLEN*lu+lpy*dome;
+          const lz3=lbz+ldz*LLEN*lu+lpz*dome;
+          for(let lw2=-1;lw2<=1;lw2+=2){
+            const ww=LWID*lw*lw2*0.5;
+            const light=0.4+0.6*(lu*0.6+Math.abs(lw2)*0.4);
+            const gv=Math.min(255,(90+light*130)|0);
+            addPt(allPts,
+              lx3+ldx*0+Ux*ww*ld.side,
+              ly3+Uy*ww*ld.side,
+              lz3+Uz*ww*ld.side,
+              15,gv,10,
+              pulse*visScale*(0.6+0.3*lu)*lw,
+              Math.max(0.4,S*0.18*lw+0.3));
+          }
+          // Nervio central de la hoja (más brillante)
+          const gvn=Math.min(255,(110+lu*80)|0);
+          addPt(allPts,lx3,ly3,lz3,25,gvn,18,pulse*visScale*0.8,Math.max(0.3,S*0.07));
+        }
+      });
+
+      // ── 4. SÉPALOS 3D (hojitas verdes bajo la flor) ──
+      const sepalBase=STEM_LEN; // base de los pétalos = punta del tallo
+      const sepBx=rootX+Wx*sepalBase, sepBy=rootY+Wy*sepalBase, sepBz=rootZ+Wz*sepalBase;
+      for(let si=0;si<5;si++){
+        const sa=(si/5)*Math.PI*2+bloomRot+0.3;
+        const sdx=Math.cos(sa)*Ux+Math.sin(sa)*Vx;
+        const sdy=Math.cos(sa)*Uy+Math.sin(sa)*Vy;
+        const sdz=Math.cos(sa)*Uz+Math.sin(sa)*Vz;
+        for(let sv=0;sv<5;sv++){
+          const su=(sv+1)/6;
+          const curl=Math.pow(su,1.2)*S*0.3;
+          addPt(allPts,
+            sepBx+sdx*S*0.9*su+Wx*curl,
+            sepBy+sdy*S*0.9*su+Wy*curl,
+            sepBz+sdz*S*0.9*su+Wz*curl,
+            25,Math.min(255,(130+su*80)|0),20,
+            pulse*visScale*(0.55+0.3*su)*Math.sin(su*Math.PI),
+            Math.max(0.35,S*0.13*(1-su*0.4)));
+        }
+      }
+
+      // ── 5. PÉTALOS 3D (4 capas en espiral) ──
+      // Centro de la flor = punta del tallo
+      const florBx=rootX+Wx*sepalBase;
+      const florBy=rootY+Wy*sepalBase;
+      const florBz=rootZ+Wz*sepalBase;
+
+      const layers=[
+        {count:5,rMul:1.00,hMul:0.04,curl:0.52,len:1.00,wid:0.50,cr:[200,72,115],ch:[255,115,155]},
+        {count:5,rMul:0.70,hMul:0.20,curl:0.68,len:0.80,wid:0.43,cr:[212,55,108],ch:[255,105,145]},
+        {count:4,rMul:0.46,hMul:0.38,curl:0.80,len:0.62,wid:0.36,cr:[222,38,98], ch:[255,85,128]},
+        {count:3,rMul:0.24,hMul:0.58,curl:0.90,len:0.40,wid:0.27,cr:[232,18,88], ch:[255,65,110]},
+      ];
+
+      layers.forEach((layer,li)=>{
+        const lOffset=(li/layers.length)*Math.PI*0.38;
+        for(let pi=0;pi<layer.count;pi++){
+          const pAngle=(pi/layer.count)*Math.PI*2+lOffset+bloomRot;
+          const rdx=Math.cos(pAngle)*Ux+Math.sin(pAngle)*Vx;
+          const rdy=Math.cos(pAngle)*Uy+Math.sin(pAngle)*Vy;
+          const rdz=Math.cos(pAngle)*Uz+Math.sin(pAngle)*Vz;
+          const qdx=-Math.sin(pAngle)*Ux+Math.cos(pAngle)*Vx;
+          const qdy=-Math.sin(pAngle)*Uy+Math.cos(pAngle)*Vy;
+          const qdz=-Math.sin(pAngle)*Uz+Math.cos(pAngle)*Vz;
+          const PLEN=S*layer.len, PWID=S*layer.wid;
+          const STEPS=8;
+          for(let si=0;si<STEPS;si++){
+            const u=si/(STEPS-1);
+            const wp=Math.sin(u*Math.PI*0.95)*(1-u*0.28);
+            const curl=Math.pow(u,1.4)*layer.curl;
+            const rad=layer.rMul*S*(0.12+u*0.88);
+            const hoff=layer.hMul*S;
+            const px3=florBx+rdx*rad+Wx*(curl*S*0.52+hoff);
+            const py3=florBy+rdy*rad+Wy*(curl*S*0.52+hoff);
+            const pz3=florBz+rdz*rad+Wz*(curl*S*0.52+hoff);
+            for(let wi=-1;wi<=1;wi+=2){
+              const wx3=px3+qdx*PWID*wp*wi*0.5;
+              const wy3=py3+qdy*PWID*wp*wi*0.5;
+              const wz3=pz3+qdz*PWID*wp*wi*0.5;
+              const lv=0.32+u*0.68;
+              const ld=Math.max(0.25,0.5+0.5*(rdx*(-0.45)+rdy*(-0.45)+rdz*0.65));
+              const fr=Math.min(255,((layer.cr[0]*lv+layer.ch[0]*(1-lv)*0.35)*ld+38*(1-ld))|0);
+              const fg=Math.min(255,((layer.cr[1]*lv+layer.ch[1]*(1-lv)*0.35)*ld)|0);
+              const fb=Math.min(255,((layer.cr[2]*lv+layer.ch[2]*(1-lv)*0.35)*ld+18*(1-ld))|0);
+              addPt(allPts,wx3,wy3,wz3,fr,fg,fb,
+                pulse*visScale*(0.52+0.4*lv)*wp,
+                Math.max(0.55,S*0.21*wp*(1-u*0.28)+0.4));
+            }
+          }
+        }
+      });
+
+      // Corazón de la rosa
+      for(let ci=0;ci<8;ci++){
+        const ca=(ci/8)*Math.PI*2;
+        const cr2=S*0.14;
+        const cx3=florBx+(Math.cos(ca)*Ux+Math.sin(ca)*Vx)*cr2+Wx*S*0.75;
+        const cy3=florBy+(Math.cos(ca)*Uy+Math.sin(ca)*Vy)*cr2+Wy*S*0.75;
+        const cz3=florBz+(Math.cos(ca)*Uz+Math.sin(ca)*Vz)*cr2+Wz*S*0.75;
+        addPt(allPts,cx3,cy3,cz3,255,180,60,pulse*visScale*0.85,Math.max(0.4,S*0.13));
+      }
+
+      // Dibujar todo ordenado por Z
+      drawPts(allPts);
+
+      // ── GLOW rosa suave ──
+      const gfp=project(florBx,florBy,florBz);
+      ctx.globalAlpha=pulse*visScale*0.13;
+      const gg=ctx.createRadialGradient(gfp.sx,gfp.sy,0,gfp.sx,gfp.sy,S*1.8);
+      gg.addColorStop(0,'rgba(230,80,160,0.5)');
+      gg.addColorStop(0.5,'rgba(180,30,120,0.2)');
+      gg.addColorStop(1,'rgba(100,10,70,0)');
+      ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(gfp.sx,gfp.sy,S*1.8,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=1;
+    }
+    this.pts.forEach(pt=>{
+      const p=project(this.wx+pt.lx,this.wy+pt.ly,this.wz+pt.lz);
+      ctx.globalAlpha=pt.alpha*(0.8+0.2*Math.sin(t*0.018+pt.lx));
+      if(viewMode==='glow'){ctx.shadowColor=pt.color;ctx.shadowBlur=5;}
+      ctx.fillStyle=pt.color;
+      ctx.beginPath(); ctx.arc(p.sx,p.sy,Math.max(0.3,pt.r*p.scale*2.3),0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+    });
+    const lp=project(this.wx,this.wy,this.wz);
+    ctx.globalAlpha=0.45*Math.min(1,lp.scale*3);
+    ctx.fillStyle='rgba(200,185,230,1)';
+    ctx.font=`${Math.max(7,Math.floor(9*lp.scale*1.9))}px Orbitron,monospace`;
+    ctx.fillText(this.name,lp.sx+this.radius*lp.scale*2.8+2,lp.sy+3);
+  }
+}
+
+function buildMoons(){
+  const R=getR();
+  moonObjs=[
+    new Moon3D({name:'Titán',    orbitR:R*2.52,tilt:0.03,speed:0.0025,angle:0.5, radius:Math.max(8,R*0.16), color:'#c4944a'}),
+    new Moon3D({name:'Rea',      orbitR:R*2.02,tilt:0.06,speed:0.0038,angle:2.1, radius:Math.max(6,R*0.11), color:'#b0a898'}),
+    new Moon3D({name:'Dione',    orbitR:R*1.68,tilt:0.05,speed:0.0054,angle:3.8, radius:Math.max(5,R*0.09), color:'#b8b0a8'}),
+    new Moon3D({name:'Tetis',    orbitR:R*1.42,tilt:0.10,speed:0.0068,angle:1.0, radius:Math.max(5,R*0.085),color:'#c0bab4'}),
+    new Moon3D({name:'Encélado', orbitR:R*1.20,tilt:0.04,speed:0.0090,angle:4.5, radius:Math.max(4,R*0.065),color:'#dde8ee'}),
+    new Moon3D({name:'Mimas',    orbitR:R*1.06,tilt:0.07,speed:0.0115,angle:2.8, radius:Math.max(3,R*0.055),color:'#b4b0ac'}),
+  ];
+}
+
+function buildStars(){
+  starPts=[];
+  for(let i=0;i<600;i++){
+    starPts.push({x:(Math.random()-0.5)*W*2.8,y:(Math.random()-0.5)*H*2.8,r:Math.random()<0.04?2:Math.random()<0.18?1.2:0.65,alpha:0.15+Math.random()*0.75,phase:Math.random()*Math.PI*2,spd:0.012+Math.random()*0.03,color:`hsl(${220+Math.random()*60},${20+Math.random()*40}%,${78+Math.random()*22}%)`});
+  }
+}
+
+function init(){ buildStars(); buildPlanet(); buildRings(); buildMoons(); }
+init();
+
+// ── Controls ──
+document.getElementById('speed-slider').addEventListener('input',function(){ speedMult=this.value/10; document.getElementById('spd-val').textContent=speedMult.toFixed(1)+'×'; });
+document.getElementById('ptc-slider').addEventListener('input',function(){ ptcFraction=this.value/100; document.getElementById('ptc-val').textContent=this.value+'%'; });
+document.getElementById('speed-mob').addEventListener('input',function(){ speedMult=this.value/10; document.getElementById('spd-mob').textContent=speedMult.toFixed(1)+'×'; document.getElementById('speed-slider').value=this.value; document.getElementById('spd-val').textContent=speedMult.toFixed(1)+'×'; });
+
+function toggleRings(){ showRings=!showRings; document.getElementById('btn-rings').classList.toggle('active',showRings); document.getElementById('mb-rings').classList.toggle('active',showRings); }
+function toggleMoons(){ showMoons=!showMoons; document.getElementById('btn-moons').classList.toggle('active',showMoons); document.getElementById('mb-moons').classList.toggle('active',showMoons); }
+function toggleAuto(){ autoRotate=!autoRotate; document.getElementById('btn-auto').classList.toggle('active',autoRotate); document.getElementById('mb-auto').classList.toggle('active',autoRotate); }
+function setMode(m){ viewMode=m; modeIdx=modeList.indexOf(m); ['normal','wire','glow'].forEach(id=>document.getElementById('mode-'+id).classList.toggle('active',id===m)); document.getElementById('mb-mode').textContent=m.toUpperCase(); document.getElementById('mb-mode').classList.toggle('active',m!=='normal'); }
+function cycleMode(){ modeIdx=(modeIdx+1)%modeList.length; setMode(modeList[modeIdx]); }
+
+// ── Render ──
+function draw(){
+  ctx.fillStyle=viewMode==='glow'?'rgba(0,0,10,0.86)':'rgba(0,0,10,1)';
+  ctx.fillRect(0,0,W,H);
+
+  [[W*.15,H*.25,W*.26,H*.32,'rgba(50,22,115,0.08)'],
+   [W*.80,H*.68,W*.22,H*.25,'rgba(16,50,135,0.07)'],
+   [W*.58,H*.12,W*.20,H*.18,'rgba(110,32,78,0.06)'],
+   [W*.50,H*.50,W*.34,H*.38,'rgba(65,40,148,0.05)']
+  ].forEach(([nx,ny,rnx,rny,c])=>{
+    const g=ctx.createRadialGradient(nx,ny,0,nx,ny,Math.max(rnx,rny));
+    g.addColorStop(0,c); g.addColorStop(1,'transparent');
+    ctx.globalAlpha=1; ctx.fillStyle=g;
+    ctx.beginPath(); ctx.ellipse(nx,ny,rnx,rny,0,0,Math.PI*2); ctx.fill();
+  });
+
+  starPts.forEach(s=>{
+    ctx.globalAlpha=s.alpha*(0.4+0.6*Math.abs(Math.sin(t*s.spd+s.phase)));
+    if(viewMode==='glow'){ctx.shadowColor=s.color;ctx.shadowBlur=4;}
+    ctx.fillStyle=s.color; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill(); ctx.shadowBlur=0;
+  });
+
+  shooters=shooters.filter(s=>s.life>0);
+  shooters.forEach(s=>{
+    ctx.globalAlpha=s.life*0.75;
+    const tx=s.x+Math.cos(s.a)*s.len,ty=s.y+Math.sin(s.a)*s.len;
+    const g=ctx.createLinearGradient(s.x,s.y,tx,ty);
+    g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(.5,'rgba(255,245,210,.55)'); g.addColorStop(1,'rgba(255,255,255,.9)');
+    ctx.strokeStyle=g; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(tx,ty); ctx.stroke();
+    s.x+=Math.cos(s.a)*s.spd; s.y+=Math.sin(s.a)*s.spd; s.life-=s.decay;
+  });
+  ctx.globalAlpha=1;
+
+  if(autoRotate&&!dragStart&&!touch0) autoRotY+=0.0028*speedMult;
+  moonObjs.forEach(m=>m.update(t));
+
+  const skip=Math.max(1,Math.round(1/ptcFraction));
+  let dl=[];
+  if(showRings) ringPts.forEach((p,i)=>{ if(i%skip===0) dl.push({type:'r',p,z:p.getZ()}); });
+  bodyPts.forEach((p,i)=>{ if(i%skip===0) dl.push({type:'b',p,z:p.getZ()}); });
+  if(showMoons) moonObjs.forEach(m=>dl.push({type:'m',m,z:m.getZ()}));
+  dl.sort((a,b)=>a.z-b.z);
+  dl.forEach(item=>{ if(item.type==='m') item.m.draw(t); else item.p.draw(t); });
+
+  const R=getR();
+  const pg=ctx.createRadialGradient(cx-R*.28,cy-R*.23,0,cx,cy,R*zoom*1.08);
+  pg.addColorStop(0,'rgba(255,224,130,0.10)'); pg.addColorStop(.4,'rgba(240,175,55,0.04)'); pg.addColorStop(1,'transparent');
+  ctx.globalAlpha=1; ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(cx,cy,R*zoom*1.08,0,Math.PI*2); ctx.fill();
+
+  document.getElementById('hud-ry').textContent=(((rotY+autoRotY)%(Math.PI*2))*(180/Math.PI)).toFixed(1);
+  document.getElementById('hud-z').textContent=zoom.toFixed(2);
+  ctx.globalAlpha=1; t++; requestAnimationFrame(draw);
+}
+draw();
+
+setInterval(()=>{ shooters.push({x:Math.random()*W*.8,y:Math.random()*H*.38,a:0.18+(Math.random()-.5)*.25,spd:10+Math.random()*12,len:90+Math.random()*130,life:1,decay:.022+Math.random()*.018}); },3800+Math.random()*3200);
+
+// ═══════════════════════════════════════════════
+//  MUSIC ENGINE
+// ═══════════════════════════════════════════════
+let audioCtx=null,analyser=null,source=null,gainNode=null;
+const audioEl=new Audio(); audioEl.crossOrigin='anonymous';
+let playlist=[],currentIdx=0,isPlaying=false,loopMode=false,shuffleMode=false;
+
+const vizEl=document.getElementById('viz');
+const VIZ_N=22, vizBars=[];
+for(let i=0;i<VIZ_N;i++){
+  const b=document.createElement('div'); b.className='viz-bar'; b.style.height='2px';
+  vizEl.appendChild(b); vizBars.push(b);
+}
+
+function initAudio(){
+  if(audioCtx) return;
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  analyser=audioCtx.createAnalyser(); analyser.fftSize=64;
+  gainNode=audioCtx.createGain(); gainNode.gain.value=0.7;
+  source=audioCtx.createMediaElementSource(audioEl);
+  source.connect(analyser); analyser.connect(gainNode); gainNode.connect(audioCtx.destination);
+}
+function loadFiles(e){ addTracks([...e.target.files]); e.target.value=''; }
+function addTracks(files){
+  files.forEach(f=>{ playlist.push({url:URL.createObjectURL(f),name:f.name.replace(/\.[^/.]+$/,'')}); });
+  renderPlaylist(); if(playlist.length===files.length) playTrack(0);
+}
+function renderPlaylist(){
+  const el=document.getElementById('playlist'); el.innerHTML='';
+  playlist.forEach((tr,i)=>{
+    const div=document.createElement('div'); div.className='pl-item'+(i===currentIdx?' active':'');
+    div.innerHTML=`<span class="pl-idx">${String(i+1).padStart(2,'0')}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${tr.name}</span><button class="pl-del" onclick="removeTrack(${i},event)">✕</button>`;
+    div.addEventListener('click',()=>playTrack(i)); el.appendChild(div);
+  });
+}
+function removeTrack(i,e){
+  e.stopPropagation(); URL.revokeObjectURL(playlist[i].url); playlist.splice(i,1);
+  if(currentIdx>=i) currentIdx=Math.max(0,currentIdx-1); renderPlaylist();
+  if(!playlist.length){ audioEl.src=''; isPlaying=false; document.getElementById('play-btn').textContent='▶'; document.getElementById('track-name').textContent='Sin pista seleccionada'; document.getElementById('track-sub').textContent='Carga tu música para comenzar'; }
+}
+function playTrack(i){
+  if(!playlist.length) return; initAudio();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  currentIdx=i; audioEl.src=playlist[i].url; audioEl.play();
+  isPlaying=true; document.getElementById('play-btn').textContent='⏸';
+  document.getElementById('track-name').textContent=playlist[i].name;
+  document.getElementById('track-sub').textContent='▶ Reproduciendo'; renderPlaylist();
+}
+function togglePlay(){
+  if(!playlist.length){ document.getElementById('file-input').click(); return; }
+  initAudio(); if(audioCtx.state==='suspended') audioCtx.resume();
+  if(isPlaying){ audioEl.pause(); isPlaying=false; document.getElementById('play-btn').textContent='▶'; }
+  else{ audioEl.play(); isPlaying=true; document.getElementById('play-btn').textContent='⏸'; }
+}
+function prevTrack(){ if(playlist.length) playTrack((currentIdx-1+playlist.length)%playlist.length); }
+function nextTrack(){ if(!playlist.length) return; playTrack(shuffleMode?Math.floor(Math.random()*playlist.length):(currentIdx+1)%playlist.length); }
+function toggleLoop(){ loopMode=!loopMode; audioEl.loop=loopMode; document.getElementById('loop-btn').classList.toggle('active',loopMode); }
+function toggleShuffle(){ shuffleMode=!shuffleMode; document.getElementById('shuf-btn').classList.toggle('active',shuffleMode); }
+function setVolume(v){ if(gainNode) gainNode.gain.value=v/100; document.getElementById('vol-num').textContent=v+'%'; }
+function seekAudio(e){ if(!audioEl.duration) return; const r=document.getElementById('progress-wrap').getBoundingClientRect(); audioEl.currentTime=((e.clientX-r.left)/r.width)*audioEl.duration; }
+audioEl.addEventListener('ended',()=>{ if(!loopMode) nextTrack(); });
+function fmtTime(s){ const m=s/60|0; return `${m}:${String(s%60|0).padStart(2,'0')}`; }
+
+function vizLoop(){
+  requestAnimationFrame(vizLoop);
+  if(audioEl.duration){ document.getElementById('progress-bar').style.width=((audioEl.currentTime/audioEl.duration)*100)+'%'; document.getElementById('time-cur').textContent=fmtTime(audioEl.currentTime); document.getElementById('time-tot').textContent=fmtTime(audioEl.duration); }
+  if(analyser&&isPlaying){
+    const buf=new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(buf);
+    const step=buf.length/VIZ_N;
+    vizBars.forEach((b,i)=>{ const v=buf[Math.floor(i*step)]/255; b.style.height=Math.max(2,v*24)+'px'; b.style.background=`hsl(${260+v*80},70%,65%)`; b.style.opacity=0.45+v*0.55; });
+  } else {
+    const tt=Date.now()/1000;
+    vizBars.forEach((b,i)=>{ b.style.height=(2+Math.abs(Math.sin(tt*0.8+i*0.4))*8)+'px'; b.style.opacity=0.2; b.style.background='var(--accent)'; });
+  }
+}
+vizLoop();
+</script>
+</body>
+</html>
